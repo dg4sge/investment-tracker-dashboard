@@ -2,3 +2,5 @@
 header .toolbar{display:flex;align-items:center;gap:.5rem;flex-wrap:nowrap}#language{width:auto;max-width:130px}header h1{min-width:0}
 
 .wealth-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center}.wealth-change{border-left:1px solid var(--line);padding-left:24px}.wealth-percent{font-size:clamp(20px,3vw,28px);font-weight:650;margin:12px 0}.wealth-change small{color:var(--muted);display:block;line-height:1.4}.light .positive{color:#08784e}.light .negative{color:#b42332}@media(max-width:600px){.wealth-panel{grid-template-columns:1fr;gap:12px}.wealth-change{border-left:0;border-top:1px solid var(--line);padding-left:0;padding-top:12px}}
+
+#sourceRefresh{border-color:var(--accent)}button:disabled{opacity:.55;cursor:wait}#sourceStatus p{margin:6px 0}
