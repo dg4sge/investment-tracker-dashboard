@@ -56,15 +56,18 @@ function renderStats(data,p){
   const key=p+'_'+unit, values=data.map(r=>r[key]).filter(Number.isFinite);
   const first=data[0]?.[key],last=data.at(-1)?.[key];
   const delta=Number.isFinite(first)&&Number.isFinite(last)?last-first:null;
-  return {unit,values:[first,values.length?Math.max(...values):null,values.length?Math.min(...values):null,delta],percent:delta!==null&&first!==0?delta/first*100:null};
+  const max=values.length?Math.max(...values):null,min=values.length?Math.min(...values):null;
+  const dates=[null,max===null?null:data.find(r=>r[key]===max)?.snapshot_date,min===null?null:data.find(r=>r[key]===min)?.snapshot_date,null];
+  return {unit,values:[first,max,min,delta],dates,percent:delta!==null&&first!==0?delta/first*100:null};
  });
  $('stats').replaceChildren(...labels.map((label,i)=>{
   const el=document.createElement('div');el.className='panel stat-card';
   const heading=document.createElement('p');heading.textContent=label;el.append(heading);
-  for(const {unit,values,percent} of stats){
+  for(const {unit,values,dates,percent} of stats){
    const value=values[i],line=document.createElement(unit==='uf'?'h3':'p');
    line.className='stat-value'+(i===3?(value>0?' positive':value<0?' negative':''):'');
    line.textContent=(i===3&&value>0?'+':'')+fmt(value,unit);el.append(line);
+   if((i===1||i===2)&&dates[i]){const detail=document.createElement('small');detail.textContent=date(dates[i]);el.append(detail);}
    if(i===3&&percent!==null){const detail=document.createElement('small');detail.className=percent>0?'positive':percent<0?'negative':'';detail.textContent=(percent>0?'+':'')+percent.toLocaleString(locale(),{minimumFractionDigits:2,maximumFractionDigits:2})+' % '+unit.toUpperCase();el.append(detail);}
   }
   if(i===0&&data.length){const detail=document.createElement('small');detail.textContent=date(data[0].snapshot_date);el.append(detail);}
