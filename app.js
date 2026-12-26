@@ -109,7 +109,13 @@ async function startSource(target){
 }
 
 Object.assign(translations,{
- manualTitle:['APV-Werte manuell erfassen','Ingreso manual de valores APV'],
+ manualTitle:['APV-Werte erfassen / iPhone-Import','Ingreso de valores APV / iPhone'],
+ iphoneTitle:['Vom iPhone importieren','Importar desde iPhone'],
+ iphoneHelp:['Kopiere die Daten mit dem Safari-Kurzbefehl und füge sie hier ein. Prüfe die Werte vor dem Speichern.','Copia los datos con el atajo de Safari y pégalos aquí. Revisa los valores antes de guardarlos.'],
+ iphonePaste:['Kopierte APV-Daten','Datos APV copiados'],
+ iphoneImport:['Werte übernehmen','Cargar valores'],
+ iphoneInvalid:['Ungültige oder unvollständige Importdaten. Bitte den Kurzbefehl auf der geladenen APV-Übersicht erneut ausführen.','Datos de importación inválidos o incompletos. Ejecuta el atajo en la vista APV ya cargada.'],
+ iphoneReady:['Beide APV-Werte übernommen. Bitte Datum und Werte prüfen, dann speichern.','Ambos valores APV cargados. Revisa las fechas y montos, luego guarda.'],
  manualHelp:['Erfasse Bewertungsdatum und UF-Wert eines oder beider Verträge. Dezimalkomma verwenden (z. B. 1.787,674). Keine CLP-Beträge eingeben.','Ingresa la fecha de valoración y el saldo en UF de uno o ambos contratos. Usa la coma decimal (ej. 1.787,674). No ingreses el valor en CLP.'],
  manualDate:['Bewertungsdatum','Fecha de valoración'],
  manualValue:['Wert in UF','Saldo en UF'],
@@ -151,7 +157,7 @@ function parseManualUf(raw){
 }
 function resetManual(){
  manualEpoch++;manualMessage='';manualDetail='';manualResults=[];manualBusy=false;
- $('manualForm').reset();$('manualPanel').open=false;renderManual();
+ $('manualForm').reset();$('iphonePayload').value='';$('manualPanel').open=false;renderManual();
 }
 function renderManual(){
  const today=chileDay();
@@ -160,7 +166,7 @@ function renderManual(){
   $('manualDate'+p.n).disabled=manualBusy;
   $('manualValue'+p.n).disabled=manualBusy;
  }
- $('manualSave').disabled=manualBusy;$('manualReplace').disabled=manualBusy;
+ $('manualSave').disabled=manualBusy;$('manualReplace').disabled=manualBusy;$('iphoneImport').disabled=manualBusy;$('iphonePayload').disabled=manualBusy;
  const el=$('manualStatus');el.replaceChildren();
  el.hidden=!manualMessage&&!manualResults.length;
  if(manualMessage){const line=document.createElement('p');line.textContent=t(manualMessage)+(manualDetail?' · '+manualDetail:'');el.append(line);}
@@ -176,6 +182,35 @@ function renderManual(){
   }
  }
 }
+function parseIphonePayload(raw){
+ if(typeof raw!=='string'||raw.length>2000)return null;
+ let input;try{input=JSON.parse(raw);}catch{return null;}
+ if(!input||input.type!=='confuturo-apv-v1'||!Array.isArray(input.entries)||input.entries.length!==2)return null;
+ const seen=new Set(), result=[];
+ for(const e of input.entries){
+  if(!e||!manualProducts.some(p=>p.id===e.product_id)||seen.has(e.product_id))return null;
+  if(typeof e.snapshot_date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.snapshot_date)||e.snapshot_date<'2000-01-01'||e.snapshot_date>chileDay())return null;
+  const parsed=new Date(e.snapshot_date+'T00:00:00Z');
+  if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==e.snapshot_date)return null;
+  if(typeof e.value_uf!=='string'||!/^\d{1,14}(?:\.\d{1,4})?$/.test(e.value_uf))return null;
+  seen.add(e.product_id);result.push({product_id:e.product_id,snapshot_date:e.snapshot_date,value_uf:e.value_uf});
+ }
+ return result;
+}
+$('iphoneImport').onclick=()=>{
+ if(manualBusy)return;
+ const entries=parseIphonePayload($('iphonePayload').value.trim());
+ manualResults=[];manualDetail='';
+ if(!entries){manualMessage='iphoneInvalid';renderManual();return;}
+ for(const e of entries){
+  const p=manualProducts.find(p=>p.id===e.product_id);
+  $('manualDate'+p.n).value=e.snapshot_date;
+  $('manualValue'+p.n).value=e.value_uf.replace('.',',');
+ }
+ $('manualReplace').checked=false;
+ $('iphonePayload').value='';
+ manualMessage='iphoneReady';renderManual();
+};
 $('manualForm').onsubmit=async event=>{
  event.preventDefault();if(manualBusy||!db)return;
  manualResults=[];manualDetail='';manualMessage='';
