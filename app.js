@@ -7,22 +7,24 @@ Object.assign(translations,{sourceRefresh:["Alles aktualisieren","Actualizar tod
 Object.assign(translations,{stored:['APV gespeichert: ','APV guardados: '],todayRate:['UF heute: ','UF de hoy: '],ufStored:['UF gespeichert: ','UF guardada: '],valuationClp:['CLP am Bewertungsdatum: ','CLP a la fecha de valoración: '],rate:['UF am Bewertungsdatum: ','UF a la fecha de valoración: '],deltaClp:['Veränderung in CLP: ','Variación en CLP: ']});
 const chileDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(p=>['year','month','day'].includes(p.type)).map(p=>p.value).join('-');
 const stamp=v=>v?new Intl.DateTimeFormat(locale(),{timeZone:'America/Santiago',dateStyle:'short',timeStyle:'short'}).format(new Date(v)):t('missing');
-async function getMetadata(day){const today=chileDay();const [a,u]=await Promise.all([db.from('investment_snapshots').select('product_id,collected_at').eq('provider','Confuturo').eq('snapshot_date',day).in('product_id',['PC0524555','PC0524554']),db.from('uf_rates').select('rate_date,value_clp,collected_at').lte('rate_date',today).order('rate_date',{ascending:false}).limit(1)]);return {today,apv:a.error?[]:a.data||[],uf:u.error?null:u.data?.[0]||null};}
+async function getMetadata(day){const today=chileDay();const [a,u]=await Promise.all([db.from('investment_snapshots').select('product_id,collected_at,entry_source,manual_entered_at,last_auto_checked_at').eq('provider','Confuturo').eq('snapshot_date',day).in('product_id',['PC0524555','PC0524554']),db.from('uf_rates').select('rate_date,value_clp,collected_at').lte('rate_date',today).order('rate_date',{ascending:false}).limit(1)]);let apv=a.data||[];if(a.error){const fallback=await db.from('investment_snapshots').select('product_id,collected_at').eq('provider','Confuturo').eq('snapshot_date',day).in('product_id',['PC0524555','PC0524554']);apv=fallback.data||[];}return {today,apv,uf:u.error?null:u.data?.[0]||null};}
 let lang=localStorage.getItem('tracker-language')==='de'?'de':'es';
 const t=k=>translations[k][lang==='de'?0:1];
 const locale=()=>lang==='de'?'de-DE':'es-CL';
 const names={get total(){return t('total')},apv1:'APV 1',apv2:'APV 2'};
 let currentStatus=['', ''];
-function applyLanguage(){document.documentElement.lang=locale();$('language').value=lang;document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));$('theme').setAttribute('aria-label',t('theme'));status(...currentStatus);render();renderSource();}
+function applyLanguage(){document.documentElement.lang=locale();$('language').value=lang;document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));$('theme').setAttribute('aria-label',t('theme'));status(...currentStatus);render();renderSource();renderManual();}
 $('language').onchange=()=>{lang=$('language').value;localStorage.setItem('tracker-language',lang);applyLanguage();};
 
 const fmt=(v,c)=>v==null?t('missing'):c==='clp'?new Intl.NumberFormat(locale(),{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(v):new Intl.NumberFormat(locale(),{minimumFractionDigits:3,maximumFractionDigits:3}).format(v)+' UF';
 const date=s=>s.split('-').reverse().join(lang==='de'?'.':'-');
 const status=(key,detail='')=>{currentStatus=[key,detail];$('status').textContent=(key?t(key):'')+detail;};
-function clear(){sourceEpoch++;sourceResults=[];sourceMessage="";$("sourceStatus").hidden=true;$("sourceStatus").replaceChildren();setSourceBusy(false);rows=[];metadata=null;charts.forEach(c=>c.destroy());charts=[];for(const id of ['wealth','secondary','rate','date','products','stats','wealthDelta','wealthPercent','wealthPeriod','stored','todayRate','ufStored','deltaClp'])$(id).replaceChildren();$('dashboard').hidden=true;}
+function clear(){resetManual();sourceEpoch++;sourceResults=[];sourceMessage="";$("sourceStatus").hidden=true;$("sourceStatus").replaceChildren();setSourceBusy(false);rows=[];metadata=null;charts.forEach(c=>c.destroy());charts=[];for(const id of ['wealth','secondary','rate','date','products','stats','wealthDelta','wealthPercent','wealthPeriod','stored','todayRate','ufStored','deltaClp'])$(id).replaceChildren();$('dashboard').hidden=true;}
 function card(title,value,detail){const el=document.createElement('div');el.className='panel';for(const [tag,t] of [['p',title],['h3',value],['p',detail]]){const n=document.createElement(tag);n.textContent=t;el.append(n)}return el;}
 function productCard(k,last){
  const el=card(names[k],fmt(last[k+'_uf'],'uf'),fmt(last[k+'_clp'],'clp'));
+ const source=metadata?.apv?.find(r=>r.product_id===manualProducts[k==='apv1'?0:1].id);
+ if(source?.entry_source){const origin=document.createElement('small');origin.className='entry-origin';origin.textContent=t('manualOrigin')+(source.entry_source==='manual'?t('originManual'):source.entry_source==='automatic'?t('originAutomatic'):t('originLegacy'));el.append(origin);for(const [key,value] of [['manualTime',source.manual_entered_at],['autoTime',source.last_auto_checked_at]]){if(value){const detail=document.createElement('small');detail.className='entry-origin';detail.textContent=t(key)+stamp(value);el.append(detail);}}}
  const base=rows.find(r=>Number.isFinite(r[k+'_uf']));
  const section=document.createElement('div');section.className='product-change';
  const label=document.createElement('small');label.textContent=(lang==='de'?'Veränderung seit ':'Variación desde ')+(base?date(base.snapshot_date):t('missing'));section.append(label);
@@ -105,6 +107,110 @@ async function startSource(target){
  }catch(e){if(epoch!==sourceEpoch)return;sourceMessage='unknown';if(!sourceResults.length)sourceResults=expected.map(workflow=>({workflow,state:'unknown',detail:e.message||''}));}
  finally{if(epoch===sourceEpoch){setSourceBusy(false);renderSource();}}
 }
+
+Object.assign(translations,{
+ manualTitle:['APV-Werte manuell erfassen','Ingreso manual de valores APV'],
+ manualHelp:['Erfasse Bewertungsdatum und UF-Wert eines oder beider Verträge. Dezimalkomma verwenden (z. B. 1.787,674). Keine CLP-Beträge eingeben.','Ingresa la fecha de valoración y el saldo en UF de uno o ambos contratos. Usa la coma decimal (ej. 1.787,674). No ingreses el valor en CLP.'],
+ manualDate:['Bewertungsdatum','Fecha de valoración'],
+ manualValue:['Wert in UF','Saldo en UF'],
+ manualReplace:['Bereits manuell erfasste Werte korrigieren (niemals automatische oder ältere Bestandsdaten überschreiben).','Permitir corregir registros manuales existentes (nunca los automáticos ni históricos).'],
+ manualSave:['APV-Werte speichern','Guardar valores APV'],
+ manualNote:['CLP werden über den UF-Kurs des Bewertungstags berechnet. Die Gesamtkurve zeigt nur gemeinsame Bewertungstage beider Verträge.','La conversión a CLP usa la UF de la fecha indicada. El gráfico total solo incluye fechas comunes a ambos contratos.'],
+ manualOrigin:['Erfassung: ','Origen: '],
+ manualTime:['Letzte manuelle Eingabe: ','Último ingreso manual: '],
+ autoTime:['Letzter automatischer Abruf: ','Última consulta automática: '],
+ originManual:['Manuell','Manual'],
+ originAutomatic:['Automatisch','Automático'],
+ originLegacy:['Älterer Datenbestand','Registro anterior'],
+ manualRequired:['Mindestens einen Vertrag mit Datum und UF-Wert ausfüllen.','Completa al menos un contrato con fecha y saldo en UF.'],
+ manualInvalid:['Datum und UF-Wert prüfen (Dezimalkomma, maximal 4 Nachkommastellen, kein zukünftiges Datum).','Revisa fecha y saldo en UF (coma decimal, hasta 4 decimales, sin fechas futuras).'],
+ manualSaving:['Werte werden gespeichert …','Guardando valores …'],
+ manualError:['Speichern fehlgeschlagen. SQL-Installation und Berechtigung prüfen.','No se pudo guardar. Revisa la instalación SQL y los permisos.'],
+ manualDenied:['Dieses Konto ist nicht für manuelle Eingaben freigeschaltet.','Esta cuenta no está autorizada para registros manuales.'],
+ manualMigration:['Die SQL-Erweiterung 2.0 fehlt oder ist noch nicht verfügbar.','Falta la actualización SQL 2.0 o aún no está disponible.'],
+ manualReloadFailed:['Gespeichert, aber Dashboard konnte nicht neu geladen werden. Bitte Aktualisieren drücken.','Guardado, pero no se pudieron recargar los datos. Presiona Actualizar.'],
+ manualResult:['Ergebnis der Eingabe','Resultado del ingreso'],
+ manualInserted:['Gespeichert','Guardado'],
+ manualUpdated:['Manueller Wert korrigiert','Valor manual corregido'],
+ manualUnchanged:['Identischer Wert bereits vorhanden','El mismo valor ya existe'],
+ manualProtected:['Vorhandener Wert geschützt, nicht überschrieben','Registro existente protegido, sin cambios'],
+ manualReplaceRequired:['Anderer manueller Wert vorhanden. Korrektur aktivieren, falls gewünscht.','Ya existe otro valor manual. Activa la corrección si corresponde.'],
+ manualExisting:['Vorhanden: ','Valor existente: ']
+});
+const manualProducts=[{id:'PC0524555',label:'APV 1',n:1},{id:'PC0524554',label:'APV 2',n:2}];
+let manualEpoch=0,manualMessage='',manualResults=[],manualBusy=false,manualDetail='';
+function parseManualUf(raw){
+ let s=raw.trim().replace(/^UF\s*/i,'').trim();
+ // Spanish/German locale: decimal comma, optional grouped thousands.
+ if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,4})?$/.test(s))return null;
+ s=s.replace(/\./g,'').replace(',','.');
+ const parts=s.split('.');
+ parts[0]=parts[0].replace(/^0+(?=\d)/,'');
+ if(parts[0].length>14)return null;
+ return parts.join('.');
+}
+function resetManual(){
+ manualEpoch++;manualMessage='';manualDetail='';manualResults=[];manualBusy=false;
+ $('manualForm').reset();$('manualPanel').open=false;renderManual();
+}
+function renderManual(){
+ const today=chileDay();
+ for(const p of manualProducts){
+  $('manualDate'+p.n).max=today;
+  $('manualDate'+p.n).disabled=manualBusy;
+  $('manualValue'+p.n).disabled=manualBusy;
+ }
+ $('manualSave').disabled=manualBusy;$('manualReplace').disabled=manualBusy;
+ const el=$('manualStatus');el.replaceChildren();
+ el.hidden=!manualMessage&&!manualResults.length;
+ if(manualMessage){const line=document.createElement('p');line.textContent=t(manualMessage)+(manualDetail?' · '+manualDetail:'');el.append(line);}
+ if(manualResults.length){
+  const heading=document.createElement('p');heading.textContent=t('manualResult');el.append(heading);
+  const statusKeys={inserted:'manualInserted',updated:'manualUpdated',unchanged:'manualUnchanged',protected:'manualProtected',replace_required:'manualReplaceRequired'};
+  for(const r of manualResults){
+   const line=document.createElement('p');
+   const p=manualProducts.find(p=>p.id===r.product_id);
+   line.className=['inserted','updated','unchanged'].includes(r.status)?'positive':'';
+   line.textContent=(p?.label||'APV')+' · '+date(r.snapshot_date)+' · '+t(statusKeys[r.status]||'unknown')+(r.existing_value!=null?' · '+t('manualExisting')+fmt(Number(r.existing_value),'uf'):'');
+   el.append(line);
+  }
+ }
+}
+$('manualForm').onsubmit=async event=>{
+ event.preventDefault();if(manualBusy||!db)return;
+ manualResults=[];manualDetail='';manualMessage='';
+ const entries=[];
+ for(const p of manualProducts){
+  const day=$('manualDate'+p.n).value, raw=$('manualValue'+p.n).value.trim();
+  if(!day&&!raw)continue;
+  const value=parseManualUf(raw);
+  if(!day||day<'2000-01-01'||day>chileDay()||value===null){manualMessage='manualInvalid';manualDetail=p.label;renderManual();return;}
+  entries.push({product_id:p.id,snapshot_date:day,value_uf:value});
+ }
+ if(!entries.length){manualMessage='manualRequired';renderManual();return;}
+ const epoch=++manualEpoch;manualBusy=true;manualMessage='manualSaving';renderManual();
+ try{
+  const {data,error}=await db.rpc('save_manual_apv_v2',{p_entries:entries,p_replace_manual:$('manualReplace').checked});
+  if(epoch!==manualEpoch)return;
+  if(error)throw error;
+  if(!Array.isArray(data)||data.length!==entries.length)throw Error('invalid response');
+  manualResults=data;manualMessage='';
+  for(const r of data){
+   if(!['inserted','updated','unchanged'].includes(r.status))continue;
+   const p=manualProducts.find(p=>p.id===r.product_id);
+   if(p){$('manualDate'+p.n).value='';$('manualValue'+p.n).value='';}
+  }
+  $('manualReplace').checked=false;
+  if(data.some(r=>['inserted','updated','unchanged'].includes(r.status))){
+   if(await load()!==true&&epoch===manualEpoch)manualMessage='manualReloadFailed';
+  }
+ }catch(e){
+  if(epoch!==manualEpoch)return;
+  manualMessage=e.code==='42501'?'manualDenied':e.code==='PGRST202'||e.code==='42883'?'manualMigration':'manualError';
+ }finally{
+  if(epoch===manualEpoch){manualBusy=false;renderManual();}
+ }
+};
 
 applyLanguage();
 (async()=>{try{const cfg=window.INVESTMENT_CONFIG;if(!cfg||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)||!cfg.key.startsWith('sb_publishable_')||cfg.key.includes('DEIN_KEY'))throw Error('config');if(!window.supabase||!window.Chart)throw Error('libs');db=window.supabase.createClient(cfg.url,cfg.key);$('form').onsubmit=async e=>{e.preventDefault();status('login');const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});$('password').value='';if(error)status('loginerr',error.message);};$('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)status('logout');};$('refresh').onclick=load;$('sourceRefresh').onclick=()=>startSource('all');$('sourceConfuturo').onclick=()=>startSource('confuturo');$('sourceUF').onclick=()=>startSource('uf');db.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(session){$('login').hidden=true;$('dashboard').hidden=false;if(event==='INITIAL_SESSION'||event==='SIGNED_IN')load();}else{generation++;clear();$('login').hidden=false;status('');}},0)});}catch(e){status(translations[e.message]?e.message:'fetch',translations[e.message]?'':e.message);$('form').querySelector('button').disabled=true;}})();
