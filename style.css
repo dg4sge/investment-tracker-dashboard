@@ -28,3 +28,18 @@ header .toolbar{display:flex;align-items:center;gap:.5rem;flex-wrap:nowrap}#lang
 #wealthPeriod{font-size:.82rem}
 #manualPanel{scroll-margin-top:12px}
 @media(max-width:380px){.gain-grid{gap:10px}.gain-unit+.gain-unit{padding-left:10px}}
+
+/* 2.3: cash-flow ledger */
+.cashflow-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.cashflow-grid label{min-width:0}
+.cashflow-grid input,.cashflow-grid select{width:100%;min-width:0;box-sizing:border-box}
+.cashflow-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px 0;border-top:1px solid var(--muted)}
+.cashflow-row p{margin:3px 0;overflow-wrap:anywhere}
+.cashflow-row small{display:block;overflow-wrap:anywhere;color:var(--muted)}
+.cashflow-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cashflow-actions button{font-size:.85rem;padding:7px 10px}
+#cashflowSummary{margin-top:12px}
+#cashflowStatus:empty{display:none}
+@media(max-width:650px){.cashflow-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cashflow-row{grid-template-columns:1fr}}
+#cashflowForm{max-width:none}
+.cashflow-row{border-top-color:var(--line)}
