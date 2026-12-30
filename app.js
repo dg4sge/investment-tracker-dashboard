@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 let db, rows=[], charts=[], generation=0, metadata=null;
 const translations = {"s0": ["Anmelden", "Iniciar sesión"], "s1": ["E-Mail", "Correo electrónico"], "s2": ["Passwort", "Contraseña"], "s3": ["Aktualisieren", "Actualizar"], "s4": ["Abmelden", "Cerrar sesión"], "s5": ["Vermögensverlauf", "Evolución del patrimonio"], "s6": ["Investment", "Inversión"], "s7": ["Gesamt", "Total"], "s8": ["Währung", "Moneda"], "s9": ["Zeitraum", "Período"], "s10": ["7 Tage", "Últimos 7 días"], "s11": ["30 Tage", "Últimos 30 días"], "s12": ["90 Tage", "Últimos 90 días"], "s13": ["6 Monate", "Últimos 6 meses"], "s14": ["1 Jahr", "Último año"], "s15": ["Vergleich · Wertentwicklung", "Comparación · Evolución del valor"], "s16": ["Veränderung gegenüber dem ersten gemeinsamen verfügbaren Wert im gewählten Zeitraum. Keine um Ein- und Auszahlungen bereinigte Rendite.", "Variación respecto al primer valor común disponible del período seleccionado. No corresponde a una rentabilidad ajustada por aportes y retiros."], "s17": ["CLP-Werte werden mit dem UF-Kurs des Bewertungsdatums berechnet. Nur gemeinsame Bewertungstage beider Verträge werden angezeigt. Fehlende Tage werden nicht geschätzt.", "Los valores en CLP se calculan con la UF de la fecha de valoración. Solo se muestran fechas comunes a ambos contratos. No se estiman datos faltantes."], "total": ["Gesamt", "Total"], "missing": ["Nicht verfügbar", "No disponible"], "loading": ["Daten werden geladen …", "Cargando datos …"], "empty": ["Keine gemeinsamen Bewertungstage vorhanden. Prüfe Import und RLS.", "No hay fechas de valoración comunes. Revisa la importación y las políticas RLS."], "fetch": ["Datenabruf fehlgeschlagen: ", "Error al cargar los datos: "], "unknown": ["Unbekannter Fehler", "Error desconocido"], "asof": ["Bewertungsstand: ", "Fecha de valoración: "], "rate": ["UF-Kurs: ", "Valor de la UF: "], "absent": ["fehlt", "no disponible"], "high": ["Höchststand", "Valor máximo"], "low": ["Tiefststand", "Valor mínimo"], "change": ["Veränderung", "Variación"], "config": ["Bitte Project URL und Publishable Key in config.js eintragen.", "Configura la URL del proyecto y la clave publicable en config.js."], "libs": ["Bibliotheken konnten nicht geladen werden.", "No se pudieron cargar las bibliotecas."], "login": ["Anmeldung läuft …", "Iniciando sesión …"], "loginerr": ["Anmeldung fehlgeschlagen: ", "Error al iniciar sesión: "], "logout": ["Abmeldung fehlgeschlagen. Bitte erneut versuchen.", "No se pudo cerrar sesión. Intenta nuevamente."], "theme": ["Farbschema wechseln", "Cambiar tema"]};
-Object.assign(translations,{wealthChange:["Gewinn / Verlust · UF","Ganancia / pérdida · UF"],wealthNote:["Vermögensänderung, nicht um Ein- und Auszahlungen bereinigt.","Variación del patrimonio, sin ajuste por aportes y retiros."],wealthSince:["Seit ","Desde "],wealthUntil:[" bis "," hasta "]});
+Object.assign(translations,{wealthChange:["Gewinn / Verlust","Ganancia / pérdida"],wealthNote:["Vermögensänderung, nicht um Ein- und Auszahlungen bereinigt.","Variación del patrimonio, sin ajuste por aportes y retiros."],wealthSince:["Seit ","Desde "],wealthUntil:[" bis "," hasta "]});
 Object.assign(translations,{sourceRefresh:["Alles aktualisieren","Actualizar todo"],sourceConfuturo:["Confuturo aktualisieren","Actualizar Confuturo"],sourceUF:["UF aktualisieren","Actualizar UF"]});
 Object.assign(translations,{stored:['APV gespeichert: ','APV guardados: '],todayRate:['UF heute: ','UF de hoy: '],ufStored:['UF gespeichert: ','UF guardada: '],valuationClp:['CLP am Bewertungsdatum: ','CLP a la fecha de valoración: '],rate:['UF am Bewertungsdatum: ','UF a la fecha de valoración: '],deltaClp:['Veränderung in CLP: ','Variación en CLP: ']});
 const chileDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).filter(p=>['year','month','day'].includes(p.type)).map(p=>p.value).join('-');
@@ -19,7 +19,7 @@ $('language').onchange=()=>{lang=$('language').value;localStorage.setItem('track
 const fmt=(v,c)=>v==null?t('missing'):c==='clp'?new Intl.NumberFormat(locale(),{style:'currency',currency:'CLP',maximumFractionDigits:0}).format(v):new Intl.NumberFormat(locale(),{minimumFractionDigits:3,maximumFractionDigits:3}).format(v)+' UF';
 const date=s=>s.split('-').reverse().join(lang==='de'?'.':'-');
 const status=(key,detail='')=>{currentStatus=[key,detail];$('status').textContent=(key?t(key):'')+detail;};
-function clear(){resetManual();sourceEpoch++;sourceResults=[];sourceMessage="";$("sourceStatus").hidden=true;$("sourceStatus").replaceChildren();setSourceBusy(false);rows=[];metadata=null;charts.forEach(c=>c.destroy());charts=[];for(const id of ['wealth','secondary','rate','date','products','stats','wealthDelta','wealthPercent','wealthPeriod','stored','todayRate','ufStored','deltaClp'])$(id).replaceChildren();$('dashboard').hidden=true;}
+function clear(){resetManual();sourceEpoch++;sourceResults=[];sourceMessage="";$("sourceStatus").hidden=true;$("sourceStatus").replaceChildren();setSourceBusy(false);rows=[];metadata=null;charts.forEach(c=>c.destroy());charts=[];for(const id of ['wealth','secondary','rate','date','products','stats','wealthDelta','wealthPercent','wealthPeriod','wealthPercentClp','stored','todayRate','ufStored','deltaClp'])$(id).replaceChildren();$('dashboard').hidden=true;}
 function card(title,value,detail){const el=document.createElement('div');el.className='panel';for(const [tag,t] of [['p',title],['h3',value],['p',detail]]){const n=document.createElement(tag);n.textContent=t;el.append(n)}return el;}
 function productCard(k,last){
  const el=card(names[k],fmt(last[k+'_uf'],'uf'),fmt(last[k+'_clp'],'clp'));
@@ -39,18 +39,20 @@ function productCard(k,last){
 async function load(){const ticket=++generation;status('loading');try{let all=[];for(let offset=0;;offset+=500){const {data,error}=await db.from('apv_chart_data').select('snapshot_date,apv1_uf,apv2_uf,total_uf,uf_rate,apv1_clp,apv2_clp,total_clp').order('snapshot_date',{ascending:true}).range(offset,offset+499);if(error)throw error;all.push(...data);if(data.length<500)break;}const meta=await getMetadata(all.at(-1)?.snapshot_date||chileDay());if(ticket!==generation)return;metadata=meta;rows=all.map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,k==='snapshot_date'||v===null?v:Number(v)])));$('dashboard').hidden=false;render();status(rows.length?'':'empty');return true;}catch(e){if(ticket!==generation)return;status('fetch',e.message||t('unknown'));$('dashboard').hidden=false;return false;}}
 function renderWealthChange(data,last){
  const first=data.find(r=>Number.isFinite(r.total_uf)&&r.total_uf>0);
- const amount=$('wealthDelta'),percent=$('wealthPercent'),period=$('wealthPeriod');
- amount.classList.remove('positive','negative');percent.classList.remove('positive','negative');
- if(!first||first.snapshot_date===last.snapshot_date||!Number.isFinite(last.total_uf)){
-  $('deltaClp').textContent='';amount.textContent=t('missing');percent.textContent='';period.textContent='';return;
+ const validPeriod=Boolean(first&&first.snapshot_date!==last.snapshot_date);
+ for(const [unit,amountId,percentId] of [['uf','wealthDelta','wealthPercent'],['clp','deltaClp','wealthPercentClp']]){
+  const amount=$(amountId),percent=$(percentId),key='total_'+unit;
+  amount.classList.remove('positive','negative');percent.classList.remove('positive','negative');
+  const a=first?.[key],b=last[key];
+  if(!validPeriod||!Number.isFinite(a)||!Number.isFinite(b)||a<=0){
+   amount.textContent=t('missing');percent.textContent='';continue;
+  }
+  const delta=b-a,sign=delta>0?'+':'';
+  amount.textContent=sign+fmt(delta,unit);
+  percent.textContent=sign+(delta/a*100).toLocaleString(locale(),{minimumFractionDigits:2,maximumFractionDigits:2})+' %';
+  if(delta!==0){const cls=delta>0?'positive':'negative';amount.classList.add(cls);percent.classList.add(cls);}
  }
- const delta=last.total_uf-first.total_uf;
- const sign=delta>0?'+':'';
- amount.textContent=sign+fmt(delta,'uf');
- percent.textContent=sign+((delta/first.total_uf)*100).toLocaleString(locale(),{minimumFractionDigits:2,maximumFractionDigits:2})+' %';
- if(delta!==0){const cls=delta>0?'positive':'negative';amount.classList.add(cls);percent.classList.add(cls);}
- $('deltaClp').textContent=t('deltaClp')+(Number.isFinite(last.total_clp)&&Number.isFinite(first.total_clp)?fmt(last.total_clp-first.total_clp,'clp'):t('missing'));
- period.textContent=t('wealthSince')+date(first.snapshot_date)+t('wealthUntil')+date(last.snapshot_date);
+ $('wealthPeriod').textContent=validPeriod?t('wealthSince')+date(first.snapshot_date)+t('wealthUntil')+date(last.snapshot_date):'';
 }
 function renderStats(data,p){
  const labels=lang==='de'?['Anfangswert','Höchststand','Tiefststand','Veränderung']:['Valor inicial','Valor máximo','Valor mínimo','Variación'];
@@ -247,5 +249,13 @@ $('manualForm').onsubmit=async event=>{
  }
 };
 
+function openIphonePanel(){
+ if(window.location.hash!=='#iphone')return;
+ $('manualPanel').open=true;
+ try{window.history.replaceState(null,'',window.location.pathname+window.location.search);}catch{}
+ window.requestAnimationFrame(()=>{$('manualPanel').scrollIntoView({block:'start',behavior:'smooth'});});
+}
+window.addEventListener('hashchange',()=>{if(!$('dashboard').hidden)openIphonePanel();});
+
 applyLanguage();
-(async()=>{try{const cfg=window.INVESTMENT_CONFIG;if(!cfg||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)||!cfg.key.startsWith('sb_publishable_')||cfg.key.includes('DEIN_KEY'))throw Error('config');if(!window.supabase||!window.Chart)throw Error('libs');db=window.supabase.createClient(cfg.url,cfg.key);$('form').onsubmit=async e=>{e.preventDefault();status('login');const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});$('password').value='';if(error)status('loginerr',error.message);};$('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)status('logout');};$('refresh').onclick=load;$('sourceRefresh').onclick=()=>startSource('all');$('sourceConfuturo').onclick=()=>startSource('confuturo');$('sourceUF').onclick=()=>startSource('uf');db.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(session){$('login').hidden=true;$('dashboard').hidden=false;if(event==='INITIAL_SESSION'||event==='SIGNED_IN')load();}else{generation++;clear();$('login').hidden=false;status('');}},0)});}catch(e){status(translations[e.message]?e.message:'fetch',translations[e.message]?'':e.message);$('form').querySelector('button').disabled=true;}})();
+(async()=>{try{const cfg=window.INVESTMENT_CONFIG;if(!cfg||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.url)||!cfg.key.startsWith('sb_publishable_')||cfg.key.includes('DEIN_KEY'))throw Error('config');if(!window.supabase||!window.Chart)throw Error('libs');db=window.supabase.createClient(cfg.url,cfg.key);$('form').onsubmit=async e=>{e.preventDefault();status('login');const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});$('password').value='';if(error)status('loginerr',error.message);};$('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)status('logout');};$('refresh').onclick=load;$('sourceRefresh').onclick=()=>startSource('all');$('sourceConfuturo').onclick=()=>startSource('confuturo');$('sourceUF').onclick=()=>startSource('uf');db.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(session){$('login').hidden=true;$('dashboard').hidden=false;if(event==='INITIAL_SESSION'||event==='SIGNED_IN'){load();openIphonePanel();}}else{generation++;clear();$('login').hidden=false;status('');}},0)});}catch(e){status(translations[e.message]?e.message:'fetch',translations[e.message]?'':e.message);$('form').querySelector('button').disabled=true;}})();

@@ -15,3 +15,16 @@ header .toolbar{display:flex;align-items:center;gap:.5rem;flex-wrap:nowrap}#lang
 .manual-panel summary{font-weight:700;color:var(--accent);cursor:pointer;line-height:1.5;font-size:1.05rem}.manual-panel[open] summary{margin-bottom:12px}.manual-panel form{max-width:none}.manual-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px}.manual-grid fieldset{min-width:0;border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:12px}.manual-grid legend{font-weight:600;padding:0 5px;color:var(--text);font-size:.92rem}.manual-checkbox{display:flex;align-items:flex-start;gap:10px;font-size:.9rem}.manual-checkbox input{width:auto;margin-top:3px;flex:none;accent-color:var(--accent)}#manualSave{justify-self:start;border-color:var(--accent);font-weight:650;padding:12px 20px}.manual-panel .muted{font-size:.9rem;margin:5px 0 14px}#manualStatus{border-top:1px solid var(--line);margin-top:14px;padding-top:4px;overflow-wrap:anywhere}#manualStatus p{margin:8px 0}.entry-origin{display:block;color:var(--muted);font-size:.85rem}@media(max-width:480px){#manualSave{width:100%}.manual-grid fieldset{padding:12px}}
 
 .iphone-import{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0 20px}.iphone-import h3{margin:0 0 8px;font-size:1.05rem}.iphone-import label{margin:8px 0}.iphone-import textarea{font:inherit;font-size:16px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px;width:100%;resize:vertical;overflow-wrap:anywhere}.iphone-import button{border-color:var(--accent);font-weight:650}
+
+/* V2.2: independent gains in UF and CLP, same valuation interval. */
+.wealth-change-heading{font-weight:650;color:var(--text);margin:0 0 12px}
+.gain-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.gain-unit{min-width:0}
+.gain-unit+.gain-unit{border-left:1px solid var(--line);padding-left:14px}
+.gain-label{font-size:.8rem;letter-spacing:.03em;font-weight:650;margin:0 0 6px}
+.gain-grid .gain-amount{font-size:clamp(17px,2.4vw,26px);overflow-wrap:anywhere;line-height:1.2;margin:0}
+.gain-grid #deltaClp{font-size:clamp(17px,2.4vw,26px)}
+.gain-grid .wealth-percent{font-size:clamp(16px,2vw,22px);margin:7px 0 0;overflow-wrap:anywhere}
+#wealthPeriod{font-size:.82rem}
+#manualPanel{scroll-margin-top:12px}
+@media(max-width:380px){.gain-grid{gap:10px}.gain-unit+.gain-unit{padding-left:10px}}
